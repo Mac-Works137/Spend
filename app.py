@@ -1,14 +1,17 @@
 import os
 import re
 import sqlite3
+from functools import wraps
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, init_db, seed_db
+from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
 
 app = Flask(__name__)
 # The fallback is public, so any real deployment must set SECRET_KEY.
 app.secret_key = os.environ.get("SECRET_KEY") or "dev-only-insecure-key"
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 MIN_PASSWORD_LENGTH = 8
 # name@domain.tld, with no whitespace and no empty domain labels
@@ -30,6 +33,16 @@ def validate_registration(name, email, password):
     return None
 
 
+def signed_out_only(view):
+    """Redirect signed-in users to the landing page instead of running the view."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if "user_id" in session:
+            return redirect(url_for("landing"))
+        return view(*args, **kwargs)
+    return wrapper
+
+
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
@@ -40,6 +53,7 @@ def landing():
 
 
 @app.route("/register", methods=["GET", "POST"])
+@signed_out_only
 def register():
     if request.method == "GET":
         return render_template("register.html")
@@ -62,9 +76,36 @@ def register():
     return redirect(url_for("login"))
 
 
-@app.route("/login")
+@app.route("/login", methods=["GET", "POST"])
+@signed_out_only
 def login():
-    return render_template("login.html")
+    if request.method == "GET":
+        return render_template("login.html")
+
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+
+    if not email or not password.strip():
+        error = "Email and password are required."
+        return render_template("login.html", error=error, email=email), 400
+
+    user = get_user_by_email(email)
+    if user is None or not check_password_hash(user["password_hash"], password):
+        # Same message for both cases, so it doesn't reveal which emails exist.
+        error = "Incorrect email or password."
+        return render_template("login.html", error=error, email=email), 401
+
+    session.clear()
+    session["user_id"] = user["id"]
+    return redirect(url_for("landing"))
+
+
+@app.route("/logout")
+def logout():
+    # Clear first: the flashed message is stored in the session too.
+    session.clear()
+    flash("You have been signed out.", "success")
+    return redirect(url_for("login"))
 
 
 @app.route("/terms")
@@ -80,11 +121,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/logout")
-def logout():
-    return "Logout — coming in Step 3"
-
 
 @app.route("/profile")
 def profile():

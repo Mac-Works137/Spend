@@ -23,7 +23,9 @@
             on budget — without the spreadsheet headache.
         </p>
         <div class="lp-actions">
+            {% if not session.user_id %}
             <a href="{{ url_for('register') }}" class="lp-btn">Create free account</a>
+            {% endif %}
             <button type="button" class="lp-btn" id="how-it-works-btn" aria-haspopup="dialog" aria-controls="video-modal">See how it works</button>
         </div>
     </div>
@@ -105,6 +107,7 @@
     </div>
 </section>
 
+{% if not session.user_id %}
 <section class="cta-section">
     <div class="cta-inner">
         <h2 class="cta-title">Ready to take control?</h2>
@@ -112,6 +115,7 @@
         <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
     </div>
 </section>
+{% endif %}
 
 {% endblock %}
 
