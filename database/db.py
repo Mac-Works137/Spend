@@ -59,6 +59,20 @@ def init_db():
         conn.execute(CREATE_EXPENSES)
 
 
+def create_user(name, email, password):
+    """Insert a user with a hashed password and return the new id.
+
+    Pass an email that is already trimmed and lowercased: the UNIQUE constraint
+    is case-sensitive. Raises sqlite3.IntegrityError if the email is taken.
+    """
+    password_hash = generate_password_hash(password)
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, password_hash),
+        ).lastrowid
+
+
 def seed_db():
     """Insert the demo user and sample expenses if there are no users yet."""
     with closing(get_db()) as conn, conn:
