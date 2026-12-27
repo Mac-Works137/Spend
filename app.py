@@ -17,6 +17,42 @@ MIN_PASSWORD_LENGTH = 8
 # name@domain.tld, with no whitespace and no empty domain labels
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
 
+# Placeholder data for the profile page. Step 5 replaces it with real queries.
+PROFILE_USER = {
+    "name": "Demo User",
+    "email": "demo@spendly.com",
+    "initials": "DU",
+    "member_since": "November 2026",
+}
+PROFILE_STATS = {"total_spent": 7844.5, "transaction_count": 8, "top_category": "Shopping"}
+PROFILE_TRANSACTIONS = [  # newest first
+    {"date": "28 Nov 2026", "description": "Weekly groceries",
+     "category": "Food", "amount": 1275.5},
+    {"date": "24 Nov 2026", "description": "Gift wrap and card",
+     "category": "Other", "amount": 300.0},
+    {"date": "20 Nov 2026", "description": "Running shoes",
+     "category": "Shopping", "amount": 2499.0},
+    {"date": "16 Nov 2026", "description": "Movie ticket",
+     "category": "Entertainment", "amount": 350.0},
+    {"date": "12 Nov 2026", "description": "Pharmacy",
+     "category": "Health", "amount": 620.0},
+    {"date": "8 Nov 2026", "description": "Electricity bill",
+     "category": "Bills", "amount": 1850.0},
+    {"date": "4 Nov 2026", "description": "Metro card recharge",
+     "category": "Transport", "amount": 500.0},
+    {"date": "1 Nov 2026", "description": "Lunch with friends",
+     "category": "Food", "amount": 450.0},
+]
+PROFILE_CATEGORIES = [  # largest first
+    {"name": "Shopping", "total": 2499.0},
+    {"name": "Bills", "total": 1850.0},
+    {"name": "Food", "total": 1725.5},
+    {"name": "Health", "total": 620.0},
+    {"name": "Transport", "total": 500.0},
+    {"name": "Entertainment", "total": 350.0},
+    {"name": "Other", "total": 300.0},
+]
+
 with app.app_context():
     init_db()
     seed_db()
@@ -34,11 +70,21 @@ def validate_registration(name, email, password):
 
 
 def signed_out_only(view):
-    """Redirect signed-in users to the landing page instead of running the view."""
+    """Redirect signed-in users to their profile instead of running the view."""
     @wraps(view)
     def wrapper(*args, **kwargs):
-        if "user_id" in session:
-            return redirect(url_for("landing"))
+        if session.get("user_id"):
+            return redirect(url_for("profile"))
+        return view(*args, **kwargs)
+    return wrapper
+
+
+def login_required(view):
+    """Redirect signed-out visitors to the login page instead of running the view."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapper
 
@@ -97,7 +143,7 @@ def login():
 
     session.clear()
     session["user_id"] = user["id"]
-    return redirect(url_for("landing"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/logout")
@@ -106,6 +152,18 @@ def logout():
     session.clear()
     flash("You have been signed out.", "success")
     return redirect(url_for("login"))
+
+
+@app.route("/profile")
+@login_required
+def profile():
+    return render_template(
+        "profile.html",
+        user=PROFILE_USER,
+        stats=PROFILE_STATS,
+        transactions=PROFILE_TRANSACTIONS,
+        categories=PROFILE_CATEGORIES,
+    )
 
 
 @app.route("/terms")
@@ -121,11 +179,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
