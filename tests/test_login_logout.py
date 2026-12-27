@@ -48,7 +48,7 @@ def test_demo_user_can_sign_in(client):
     seed_db()
     response = login(client, "demo@spendly.com", "demo123")
     assert response.status_code == 302
-    assert response.location == "/"
+    assert response.location == "/profile"
     assert "user_id" in session_data(client)
 
 
@@ -146,7 +146,7 @@ def test_signed_in_user_is_redirected_from_auth_pages(signed_in, user_id, path):
     new_user = {"name": "Ravi", "email": "ravi@example.com", "password": "another-pass"}
     for response in (signed_in.get(path), signed_in.post(path, data=new_user)):
         assert response.status_code == 302
-        assert response.location == "/"
+        assert response.location == "/profile"
     assert session_data(signed_in) == {"user_id": user_id}
     with closing(get_db()) as conn:
         assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
