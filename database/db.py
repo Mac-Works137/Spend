@@ -82,6 +82,43 @@ def get_user_by_email(email):
         return conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
 
 
+def get_user_by_id(user_id):
+    """Return the user with this id, or None."""
+    with closing(get_db()) as conn:
+        return conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def get_recent_expenses(user_id, limit=10):
+    """Return the user's newest expenses, latest first."""
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT date, description, category, amount FROM expenses "
+            "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+
+
+def get_expense_stats(user_id):
+    """Return the user's all-time total_spent and transaction_count (0 if none)."""
+    with closing(get_db()) as conn:
+        return conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS total_spent, "
+            "COUNT(*) AS transaction_count FROM expenses WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+
+
+def get_category_totals(user_id):
+    """Return the user's all-time total per category, largest first."""
+    with closing(get_db()) as conn:
+        # Round so float error can't break ties that should sort by name.
+        return conn.execute(
+            "SELECT category AS name, ROUND(SUM(amount), 2) AS total FROM expenses "
+            "WHERE user_id = ? GROUP BY category ORDER BY total DESC, name",
+            (user_id,),
+        ).fetchall()
+
+
 def seed_db():
     """Insert the demo user and sample expenses if there are no users yet."""
     with closing(get_db()) as conn, conn:

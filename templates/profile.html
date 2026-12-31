@@ -40,6 +40,7 @@
 
         <section class="profile-card">
             <h2 class="profile-heading" id="transactions-heading">Recent transactions</h2>
+            {% if transactions %}
             <div class="profile-table-wrap" role="region" aria-labelledby="transactions-heading" tabindex="0">
                 {# Explicit roles keep table semantics when small screens restack the rows. #}
                 <table class="profile-table" role="table">
@@ -55,7 +56,7 @@
                         {% for t in transactions %}
                         <tr role="row">
                             <td role="cell" class="profile-date">{{ t.date }}</td>
-                            <td role="cell" class="profile-description">{{ t.description }}</td>
+                            <td role="cell" class="profile-description">{{ t.description or "—" }}</td>
                             <td role="cell" class="profile-category"><span class="profile-badge cat-{{ t.category|lower }}">{{ t.category }}</span></td>
                             <td role="cell" class="profile-amount">{{ rupees(t.amount) }}</td>
                         </tr>
@@ -63,10 +64,14 @@
                     </tbody>
                 </table>
             </div>
+            {% else %}
+            <p class="profile-empty">No expenses yet.</p>
+            {% endif %}
         </section>
 
         <section class="profile-card">
             <h2 class="profile-heading">Spending by category</h2>
+            {% if categories %}
             <ul class="profile-categories">
                 {% for c in categories %}
                 <li class="cat-{{ c.name|lower }}">
@@ -79,6 +84,9 @@
                 </li>
                 {% endfor %}
             </ul>
+            {% else %}
+            <p class="profile-empty">No expenses yet.</p>
+            {% endif %}
         </section>
 
     </div>
