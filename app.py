@@ -45,6 +45,34 @@ def validate_registration(name, email, password):
     return None
 
 
+def is_iso_date(value):
+    """Return True if value is a real date written exactly as YYYY-MM-DD."""
+    try:
+        # Newer Pythons also parse forms like "20261108", so compare the result.
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
+def validate_date_range(date_from, date_to):
+    """Return an error message for an invalid range, or None if it is valid.
+
+    A blank date means no limit on that side.
+    """
+    if not all(is_iso_date(value) for value in (date_from, date_to) if value):
+        return "Please enter valid dates."
+    if date_from and date_to and date_from > date_to:
+        return "The start date must be on or before the end date."
+    return None
+
+
+def read_date_range(args):
+    """Return (date_from, date_to, error) from the `from` and `to` query parameters."""
+    date_from = args.get("from", "").strip()
+    date_to = args.get("to", "").strip()
+    return date_from, date_to, validate_date_range(date_from, date_to)
+
+
 def signed_out_only(view):
     """Redirect signed-in users to their profile instead of running the view."""
     @wraps(view)
@@ -97,8 +125,9 @@ def build_user_card(user):
     }
 
 
-def build_transactions(user_id):
-    """Return the user's newest expenses, with dates formatted for display."""
+def build_transactions(user_id, date_from=None, date_to=None):
+    """Return the newest expenses in the range, with dates formatted for display."""
+    expenses = get_recent_expenses(user_id, date_from=date_from, date_to=date_to)
     return [
         {
             "date": format_date(expense["date"]),
@@ -106,13 +135,16 @@ def build_transactions(user_id):
             "category": expense["category"],
             "amount": expense["amount"],
         }
-        for expense in get_recent_expenses(user_id)
+        for expense in expenses
     ]
 
 
-def build_stats(user_id, categories):
-    """Return the summary stats. `categories` must be sorted largest first."""
-    stats = get_expense_stats(user_id)
+def build_stats(user_id, categories, date_from=None, date_to=None):
+    """Return the summary stats for the range.
+
+    `categories` must cover the same range and be sorted largest first.
+    """
+    stats = get_expense_stats(user_id, date_from=date_from, date_to=date_to)
     return {
         "total_spent": stats["total_spent"],
         "transaction_count": stats["transaction_count"],
@@ -120,9 +152,10 @@ def build_stats(user_id, categories):
     }
 
 
-def build_categories(user_id):
-    """Return the user's total per category, largest first."""
-    return [dict(row) for row in get_category_totals(user_id)]
+def build_categories(user_id, date_from=None, date_to=None):
+    """Return the user's total per category in the range, largest first."""
+    totals = get_category_totals(user_id, date_from=date_from, date_to=date_to)
+    return [dict(row) for row in totals]
 
 
 # ------------------------------------------------------------------ #
@@ -199,14 +232,23 @@ def profile():
         session.clear()
         return redirect(url_for("login"))
 
-    categories = build_categories(user["id"])
-    return render_template(
+    date_from, date_to, error = read_date_range(request.args)
+    period = {"date_from": date_from or None, "date_to": date_to or None}
+    if error:
+        period = {}  # ignore an invalid range and show all-time data
+
+    categories = build_categories(user["id"], **period)
+    page = render_template(
         "profile.html",
         user=build_user_card(user),
-        stats=build_stats(user["id"], categories),
-        transactions=build_transactions(user["id"]),
+        stats=build_stats(user["id"], categories, **period),
+        transactions=build_transactions(user["id"], **period),
         categories=categories,
+        date_from=date_from,
+        date_to=date_to,
+        error=error,
     )
+    return page, 400 if error else 200
 
 
 @app.route("/terms")
