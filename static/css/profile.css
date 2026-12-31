@@ -40,6 +40,8 @@
     margin-bottom: 1rem;
 }
 
+.profile-empty { color: var(--ink-muted); }
+
 /* ------------------------------------------------------------------ */
 /* Category colours: each class sets --cat for its badge or bar        */
 /* ------------------------------------------------------------------ */

@@ -1,12 +1,22 @@
 import os
 import re
 import sqlite3
+from datetime import date, datetime
 from functools import wraps
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    create_user,
+    get_category_totals,
+    get_expense_stats,
+    get_recent_expenses,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    seed_db,
+)
 
 app = Flask(__name__)
 # The fallback is public, so any real deployment must set SECRET_KEY.
@@ -17,41 +27,7 @@ MIN_PASSWORD_LENGTH = 8
 # name@domain.tld, with no whitespace and no empty domain labels
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
 
-# Placeholder data for the profile page. Step 5 replaces it with real queries.
-PROFILE_USER = {
-    "name": "Demo User",
-    "email": "demo@spendly.com",
-    "initials": "DU",
-    "member_since": "November 2026",
-}
-PROFILE_STATS = {"total_spent": 7844.5, "transaction_count": 8, "top_category": "Shopping"}
-PROFILE_TRANSACTIONS = [  # newest first
-    {"date": "28 Nov 2026", "description": "Weekly groceries",
-     "category": "Food", "amount": 1275.5},
-    {"date": "24 Nov 2026", "description": "Gift wrap and card",
-     "category": "Other", "amount": 300.0},
-    {"date": "20 Nov 2026", "description": "Running shoes",
-     "category": "Shopping", "amount": 2499.0},
-    {"date": "16 Nov 2026", "description": "Movie ticket",
-     "category": "Entertainment", "amount": 350.0},
-    {"date": "12 Nov 2026", "description": "Pharmacy",
-     "category": "Health", "amount": 620.0},
-    {"date": "8 Nov 2026", "description": "Electricity bill",
-     "category": "Bills", "amount": 1850.0},
-    {"date": "4 Nov 2026", "description": "Metro card recharge",
-     "category": "Transport", "amount": 500.0},
-    {"date": "1 Nov 2026", "description": "Lunch with friends",
-     "category": "Food", "amount": 450.0},
-]
-PROFILE_CATEGORIES = [  # largest first
-    {"name": "Shopping", "total": 2499.0},
-    {"name": "Bills", "total": 1850.0},
-    {"name": "Food", "total": 1725.5},
-    {"name": "Health", "total": 620.0},
-    {"name": "Transport", "total": 500.0},
-    {"name": "Entertainment", "total": 350.0},
-    {"name": "Other", "total": 300.0},
-]
+NO_VALUE = "—"  # shown where there is nothing to display
 
 with app.app_context():
     init_db()
@@ -87,6 +63,66 @@ def login_required(view):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapper
+
+
+# ------------------------------------------------------------------ #
+# Profile page data                                                   #
+# ------------------------------------------------------------------ #
+
+def format_date(value):
+    """Format an ISO date for display: "2026-11-08" becomes "8 Nov 2026"."""
+    day = date.fromisoformat(value)
+    return f"{day.day} {day:%b %Y}"
+
+
+def format_month(value):
+    """Format a timestamp: "2026-11-03 10:20:30" becomes "November 2026"."""
+    return f"{datetime.fromisoformat(value):%B %Y}"
+
+
+def get_initials(name):
+    """Return the uppercase initials of the first and last words of a name."""
+    words = name.split()
+    letters = words[0][0] + (words[-1][0] if len(words) > 1 else "")
+    return letters.upper()
+
+
+def build_user_card(user):
+    """Return only the user fields the page shows, never the password hash."""
+    return {
+        "name": user["name"],
+        "email": user["email"],
+        "initials": get_initials(user["name"]),
+        "member_since": format_month(user["created_at"]),
+    }
+
+
+def build_transactions(user_id):
+    """Return the user's newest expenses, with dates formatted for display."""
+    return [
+        {
+            "date": format_date(expense["date"]),
+            "description": expense["description"],
+            "category": expense["category"],
+            "amount": expense["amount"],
+        }
+        for expense in get_recent_expenses(user_id)
+    ]
+
+
+def build_stats(user_id, categories):
+    """Return the summary stats. `categories` must be sorted largest first."""
+    stats = get_expense_stats(user_id)
+    return {
+        "total_spent": stats["total_spent"],
+        "transaction_count": stats["transaction_count"],
+        "top_category": categories[0]["name"] if categories else NO_VALUE,
+    }
+
+
+def build_categories(user_id):
+    """Return the user's total per category, largest first."""
+    return [dict(row) for row in get_category_totals(user_id)]
 
 
 # ------------------------------------------------------------------ #
@@ -157,12 +193,19 @@ def logout():
 @app.route("/profile")
 @login_required
 def profile():
+    user = get_user_by_id(session["user_id"])
+    if user is None:
+        # The account no longer exists. Clear first, or /login redirects back here.
+        session.clear()
+        return redirect(url_for("login"))
+
+    categories = build_categories(user["id"])
     return render_template(
         "profile.html",
-        user=PROFILE_USER,
-        stats=PROFILE_STATS,
-        transactions=PROFILE_TRANSACTIONS,
-        categories=PROFILE_CATEGORIES,
+        user=build_user_card(user),
+        stats=build_stats(user["id"], categories),
+        transactions=build_transactions(user["id"]),
+        categories=categories,
     )
 
 
