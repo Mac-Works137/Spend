@@ -9,6 +9,8 @@
 {% macro rupees(amount) %}₹{{ "{:,.2f}".format(amount) }}{% endmacro %}
 
 {% block content %}
+{% set has_dates = date_from or date_to %}
+{% set empty_message = "No expenses in this period." if has_dates and not error else "No expenses yet." %}
 
 <div class="profile">
 
@@ -19,6 +21,31 @@
             <p class="profile-email">{{ user.email }}</p>
             <p class="profile-since">Member since {{ user.member_since }}</p>
         </div>
+    </section>
+
+    <section class="profile-card">
+        <h2 class="profile-heading">Filter by date</h2>
+        {% if error %}
+        <p class="profile-filter-error" id="filter-error" role="alert">{{ error }}</p>
+        {% endif %}
+        <form class="profile-filter" method="get" action="{{ url_for('profile') }}">
+            <div class="profile-filter-field">
+                <label for="filter-from">From</label>
+                <input type="date" id="filter-from" name="from" value="{{ date_from }}" class="form-input"
+                       {%- if error %} aria-invalid="true" aria-describedby="filter-error"{% endif %}>
+            </div>
+            <div class="profile-filter-field">
+                <label for="filter-to">To</label>
+                <input type="date" id="filter-to" name="to" value="{{ date_to }}" class="form-input"
+                       {%- if error %} aria-invalid="true" aria-describedby="filter-error"{% endif %}>
+            </div>
+            <div class="profile-filter-actions">
+                <button type="submit" class="btn-primary">Apply</button>
+                {% if has_dates %}
+                <a href="{{ url_for('profile') }}" class="btn-ghost">Clear</a>
+                {% endif %}
+            </div>
+        </form>
     </section>
 
     <dl class="profile-stats">
@@ -65,7 +92,7 @@
                 </table>
             </div>
             {% else %}
-            <p class="profile-empty">No expenses yet.</p>
+            <p class="profile-empty">{{ empty_message }}</p>
             {% endif %}
         </section>
 
@@ -85,7 +112,7 @@
                 {% endfor %}
             </ul>
             {% else %}
-            <p class="profile-empty">No expenses yet.</p>
+            <p class="profile-empty">{{ empty_message }}</p>
             {% endif %}
         </section>
 
