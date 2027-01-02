@@ -251,6 +251,17 @@ def profile():
     return page, 400 if error else 200
 
 
+@app.route("/analytics")
+@login_required
+def analytics():
+    user = get_user_by_id(session["user_id"])
+    if user is None:
+        # The account no longer exists. Clear first, or /login redirects back here.
+        session.clear()
+        return redirect(url_for("login"))
+    return render_template("analytics.html", user=build_user_card(user))
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
