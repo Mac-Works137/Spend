@@ -42,6 +42,9 @@
 
 .profile-empty { color: var(--ink-muted); }
 
+/* The grid gap already separates the message from the card below. */
+.profile-flash { margin-bottom: 0; }
+
 /* ------------------------------------------------------------------ */
 /* Category colours: each class sets --cat for its badge or bar        */
 /* ------------------------------------------------------------------ */
@@ -95,6 +98,11 @@
 .profile-since {
     font-size: 0.85rem;
     color: var(--ink-muted);
+}
+
+.profile-add-link {
+    flex-shrink: 0;
+    margin-left: auto;
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,6 +207,8 @@
     white-space: nowrap;
 }
 
+.profile-description { overflow-wrap: anywhere; }
+
 .profile-amount {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -268,6 +278,11 @@
     .profile { padding: 2rem 1rem 3rem; }
     .profile-stats { grid-template-columns: minmax(0, 1fr); }
 
+    /* Give the link its own row, so the name keeps its space. */
+    .profile-user { flex-wrap: wrap; }
+    .profile-identity { flex: 1; }
+    .profile-add-link { flex-basis: 100%; text-align: center; }
+
     .profile-filter { display: grid; grid-template-columns: minmax(0, 1fr); }
 
     /* Stack each transaction into two lines so the amount is always visible. */
@@ -303,11 +318,7 @@
         border-bottom: none;
     }
 
-    .profile-table .profile-description {
-        grid-area: description;
-        overflow-wrap: anywhere;
-    }
-
+    .profile-table .profile-description { grid-area: description; }
     .profile-table .profile-amount { grid-area: amount; }
     .profile-table .profile-date { grid-area: date; }
 
