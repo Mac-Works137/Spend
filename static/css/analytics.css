@@ -1,0 +1,114 @@
+/* Analytics "Coming soon" page */
+
+.analytics-page {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: calc(100vh - 60px - 100px);
+    padding: 3rem 2rem 4rem;
+}
+
+.analytics-card {
+    --analytics-gradient: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent) 50%, var(--ink)),
+        color-mix(in srgb, var(--accent) 80%, var(--paper-card))
+    );
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 480px;
+    padding: 2.25rem 3rem;
+    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    text-align: center;
+}
+
+/* Soft circles cut off by the top-right and bottom-left corners */
+.analytics-card::before,
+.analytics-card::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--paper-warm), var(--paper-card));
+}
+
+.analytics-card::before { top: -82px; right: -75px; }
+.analytics-card::after { bottom: -75px; left: -75px; }
+
+.analytics-icon {
+    display: grid;
+    place-items: center;
+    width: 90px;
+    height: 90px;
+    margin-bottom: 1.875rem;
+    border-radius: 16px;
+    background: var(--analytics-gradient);
+    color: var(--paper-card);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.analytics-badge {
+    margin: 0 0 1.25rem;
+    padding: 0.65rem 1.2rem;
+    border-radius: 999px;
+    background: var(--analytics-gradient);
+    color: var(--paper-card);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.analytics-title {
+    margin: 0 0 0.9rem;
+    color: color-mix(in srgb, var(--accent) 40%, var(--ink));
+    font-family: var(--font-body);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+.analytics-text {
+    max-width: 360px;
+    margin: 0 0 1.75rem;
+    color: var(--ink-soft);
+    font-size: 1rem;
+    line-height: 1.55;
+}
+
+.analytics-dots {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1rem;
+}
+
+.analytics-dots span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.analytics-note {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+}
+
+@media (max-width: 600px) {
+    .analytics-page { padding: 2rem 1rem 3rem; }
+    .analytics-card { padding: 2.25rem 1.5rem; }
+}

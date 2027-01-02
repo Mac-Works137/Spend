@@ -8,6 +8,8 @@ from flask import Flask, flash, redirect, render_template, request, session, url
 from werkzeug.security import check_password_hash
 
 from database.db import (
+    CATEGORIES,
+    create_expense,
     create_user,
     get_category_totals,
     get_expense_stats,
@@ -26,6 +28,12 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 MIN_PASSWORD_LENGTH = 8
 # name@domain.tld, with no whitespace and no empty domain labels
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
+
+MIN_AMOUNT = 0.01
+MAX_AMOUNT = 9_999_999.99
+# Plain digits with up to 2 decimals. \d would also match non-ASCII digits.
+AMOUNT_PATTERN = re.compile(r"[0-9]+(\.[0-9]{1,2})?|\.[0-9]{1,2}")
+MAX_DESCRIPTION_LENGTH = 200
 
 NO_VALUE = "—"  # shown where there is nothing to display
 
@@ -73,6 +81,34 @@ def read_date_range(args):
     return date_from, date_to, validate_date_range(date_from, date_to)
 
 
+def validate_expense(amount, category, expense_date, description):
+    """Return an error message for invalid input, or None if it is valid.
+
+    Pass every value as trimmed text.
+    """
+    if not amount or not category or not expense_date:
+        return "Amount, category and date are required."
+    # Check the text first: float() also accepts "nan", "inf" and "1e5".
+    if (
+        not AMOUNT_PATTERN.fullmatch(amount)
+        or not MIN_AMOUNT <= float(amount) <= MAX_AMOUNT
+    ):
+        return (
+            f"Please enter an amount between {MIN_AMOUNT} and {MAX_AMOUNT:,}, "
+            "with up to 2 decimal places."
+        )
+    if category not in CATEGORIES:
+        return "Please choose a category from the list."
+    if not is_iso_date(expense_date):
+        return "Please enter a valid date."
+    if len(description) > MAX_DESCRIPTION_LENGTH:
+        return (
+            f"Description must be {MAX_DESCRIPTION_LENGTH} "
+            "characters or fewer."
+        )
+    return None
+
+
 def signed_out_only(view):
     """Redirect signed-in users to their profile instead of running the view."""
     @wraps(view)
@@ -91,6 +127,17 @@ def login_required(view):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapper
+
+
+def get_signed_in_user():
+    """Return the signed-in user, or None if the account no longer exists.
+
+    Clears the session in that case, or /login would redirect straight back.
+    """
+    user = get_user_by_id(session["user_id"])
+    if user is None:
+        session.clear()
+    return user
 
 
 # ------------------------------------------------------------------ #
@@ -226,10 +273,8 @@ def logout():
 @app.route("/profile")
 @login_required
 def profile():
-    user = get_user_by_id(session["user_id"])
+    user = get_signed_in_user()
     if user is None:
-        # The account no longer exists. Clear first, or /login redirects back here.
-        session.clear()
         return redirect(url_for("login"))
 
     date_from, date_to, error = read_date_range(request.args)
@@ -251,6 +296,54 @@ def profile():
     return page, 400 if error else 200
 
 
+@app.route("/analytics")
+@login_required
+def analytics():
+    user = get_signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    return render_template("analytics.html", user=build_user_card(user))
+
+
+@app.route("/expenses/add", methods=["GET", "POST"])
+@login_required
+def add_expense():
+    user = get_signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+
+    page = {
+        "user": build_user_card(user),
+        "categories": CATEGORIES,
+        "min_amount": MIN_AMOUNT,
+        "max_amount": MAX_AMOUNT,
+        "max_description_length": MAX_DESCRIPTION_LENGTH,
+    }
+    if request.method == "GET":
+        form = {"date": date.today().isoformat()}
+        return render_template("add_expense.html", form=form, **page)
+
+    fields = ("amount", "category", "date", "description")
+    form = {field: request.form.get(field, "").strip() for field in fields}
+    error = validate_expense(
+        form["amount"], form["category"], form["date"], form["description"]
+    )
+    if error:
+        return render_template(
+            "add_expense.html", form=form, error=error, **page
+        ), 400
+
+    create_expense(
+        user["id"],
+        float(form["amount"]),
+        form["category"],
+        form["date"],
+        form["description"] or None,
+    )
+    flash("Expense added.", "success")
+    return redirect(url_for("profile"))
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -264,11 +357,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):

@@ -30,6 +30,17 @@ CREATE TABLE IF NOT EXISTS expenses (
 )
 """
 
+# The fixed expense categories, in the order forms list them.
+CATEGORIES = (
+    "Food",
+    "Transport",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Shopping",
+    "Other",
+)
+
 # (day of month, amount, category, description)
 # Days stop at 28 so the dates are valid in every month.
 SAMPLE_EXPENSES = [
@@ -86,6 +97,21 @@ def get_user_by_id(user_id):
     """Return the user with this id, or None."""
     with closing(get_db()) as conn:
         return conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def create_expense(user_id, amount, category, expense_date, description=None):
+    """Insert an expense and return the new id.
+
+    Pass values that are already validated, with the date as YYYY-MM-DD.
+    Raises sqlite3.IntegrityError if the user does not exist.
+    """
+    with closing(get_db()) as conn, conn:
+        return conn.execute(
+            "INSERT INTO expenses "
+            "(user_id, amount, category, date, description) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (user_id, amount, category, expense_date, description),
+        ).lastrowid
 
 
 # Shared by the expense queries below, so they always cover the same rows.

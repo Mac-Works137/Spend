@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/analytics.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="analytics-page">
+    <section class="analytics-card" aria-labelledby="analytics-title">
+        <div class="analytics-icon" aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 7v5l2.5 2.5"/>
+            </svg>
+        </div>
+        <p class="analytics-badge">Coming soon</p>
+        <h1 class="analytics-title" id="analytics-title">Advanced Analytics</h1>
+        <p class="analytics-text">We're working on powerful insights and visualizations to help you understand your spending patterns better.</p>
+        <div class="analytics-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="analytics-note">We're crafting something special</p>
+    </section>
+</div>
+{% endblock %}
